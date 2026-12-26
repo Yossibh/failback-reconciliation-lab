@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Failback lab · Saturday Tech Lab 03</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="style.css">
+<main>
+<header>
+<strong>Saturday Tech Lab &nbsp; / &nbsp; 03</strong>
+<h1>Is it safe to switch back?</h1>
+<p>Two regional stores ingest the same events independently. When one region goes down, readers switch to the other. Once the first store recovers, it can answer queries and still be missing events. How do you know when readers can return?</p>
+<p class="hint">Microsoft’s <a href="https://learn.microsoft.com/en-us/azure/data-explorer/business-continuity-create-solution">Azure Data Explorer (ADX) multi-region recovery design</a> motivates this lab. The same event can have <a href="https://learn.microsoft.com/en-us/azure/event-hubs/event-hubs-federation-patterns">different offsets in independent Event Hubs</a>, so we compare IDs assigned by the producer.</p>
+<div class="flow" role="img" aria-label="The producer sends each event separately to the active store, recovered store and independent journal. The gate checks both stores against the journal.">
+<b>Producer</b>
+<span>Active<br>store</span>
+<span>Recovered<br>store</span>
+<span>Independent<br>journal</span>
+<b>Gate · Compare both stores with the journal</b>
+</div>
+<small>This lab uses synthetic events and local SQLite databases. It neither runs ADX nor measures Azure service guarantees.</small>
+</header>
+<section>
+<h2>01 &nbsp; Try a failure</h2>
+<p>Start with Masked loss. Find the missing ID, then repair and check what happens to the row count.</p>
+<label for="pick">Scenario</label> <select id="pick"></select>
+<p id="note"></p>
+<div class="controls">
+<button id="repair">Repair &amp; verify</button>
+<button id="again">Replay again</button>
+<button id="reset">Reset</button>
+</div>
+<p class="hint">Buttons step through recorded Python runs. No live writes or network calls.</p>
+<p class="policy"><b>What “safe” covers</b><br>Writers are frozen. The cut includes events through A08 and B06 only. The logical reader counts identical copies once. A reader that counts every raw row could still overcount after repair.</p>
+<div id="status" role="status"></div>
+</section>
+<section>
+<h2>02 &nbsp; Trace the evidence</h2>
+<p>The watermark is the last included source position per partition. A stable ID like A03 follows its event across stores. Read left to right in source order.</p>
+<div id="trace"></div>
+<details><summary>Inspect expected source values and SHA-256 digests</summary>
+<p>Generator truth for teaching. The gate sees only the surviving manifest. Expired bodies cannot be replayed from this page.</p>
+<div id="hash"></div></details>
+</section>
+<section>
+<h2>03 &nbsp; Compare 120 trials</h2>
+<div id="stats"></div>
+<p>Seed 7331 · Six equally represented fault patterns. These figures describe this test set only.</p>
+<p>Safe means both logical queries match the trusted cut. Future arrivals, concurrent writes and routing readiness remain untested.</p>
+</section>
+</main>
+<script src="data.js"></script>
+<script src="app.js"></script>
+</html>
